@@ -100,9 +100,7 @@ body[data-theme="dark"]{background:#090B0C}
 <script>
 /* ================= STATE ================= */
 const S = {
-  screen:'home', stack:[], v:null, data:'full', online:true, theme:'light', ads:true, adPersonalised:true,
-  vendor:'fnb', vCat:'all', meterNo:'04 2318 9471 2', editingMeter:false, meterCopied:false,
-  customVendor:{name:'',url:''}, customErr:false,
+  screen:'home', stack:[], v:null, data:'full', online:true, theme:'light',
   tariffs:{elec:'2.89',elecOwn:false,water:'32.10',gas:{9:329},gasSize:9}, tUtil:null,
   util:'elec', rUtil:'elec', month:'Nov', bar:null, overlay:null, snack:null,
   elecLeft:36.2, rate:12.5, 
@@ -117,16 +115,7 @@ const S = {
     {text:'Logged <b>1 284.6 m³</b>',sub:'Water reading',when:'Sat',ic:'water_drop'}],
   code:'HK-4F7Q2', req:true, house:'Pretoria Home',
   model:'7-SEGMENT', torch:false, editIdx:null, digits:null,
-  manual:'', topAmt:'', topUnits:'', topFees:'', topVat:'', topVatAuto:true, topDate:'2026-11-26', topVendor:'FNB', topReceiptOpen:true, topScanned:false,
-  rateMode:'allin', selReceipt:null, selMonthSpend:'Nov',
-  topUps:[
-    {id:'t6',date:'2026-11-25',month:'Nov',label:'Yesterday',by:'Naledi',vendor:'FNB',total:350,kwh:104.2,fees:15,vat:43.70},
-    {id:'t5',date:'2026-11-04',month:'Nov',label:'4 Nov',by:'You',vendor:'Prepaid24',total:400,kwh:118.0,fees:25,vat:48.91},
-    {id:'t4',date:'2026-10-18',month:'Oct',label:'18 Oct',by:'You',vendor:'FNB',total:350,kwh:109.5,fees:10,vat:44.35},
-    {id:'t3',date:'2026-10-03',month:'Oct',label:'3 Oct',by:'Sipho',vendor:'FNB',total:350,kwh:107.0,fees:15,vat:43.70},
-    {id:'t2',date:'2026-09-20',month:'Sep',label:'20 Sep',by:'Naledi',vendor:'Capitec',total:300,kwh:95.8,fees:8,vat:38.09},
-    {id:'t1',date:'2026-09-05',month:'Sep',label:'5 Sep',by:'You',vendor:'FNB',total:400,kwh:126.4,fees:15,vat:50.22}
-  ],
+  manual:'',
   join:'', joinErr:false,
   exportFmt:'PDF', period:0, order:null, size:'9 kg', supplier:null, supPrice:329,
   sug:null, busy:null,
@@ -223,7 +212,7 @@ home(){
       <div class="t-display">${fmt(d)}<small>days</small></div>
       <div class="t-caption">${fmt(S.elecLeft)} kWh at ${S.rate} kWh/day · ${crit?'empty around Thu 29 Nov':'lasts until about '+(ok?'Sat 8 Dec':'Mon 3 Dec')}</div>
       ${gaugeHTML(n,crit?'is-low':ok?'is-ok':'')}
-      <div class="btn-row">${crit?`<button class="btn btn-primary" data-act="buy">${icon('open_in_new')}Buy electricity</button>`:''}<button class="btn btn-secondary" data-go="topup">${icon('add')}${crit?'Top-up':'Log top-up'}</button></div>
+      <div class="btn-row"><button class="btn ${crit?'btn-primary':'btn-secondary'}" data-go="scan" data-util="elec">${icon('document_scanner')}Scan electricity meter</button></div>
     </div>
     <div class="card flush" style="margin-top:10px">
       ${gasHomeRow()}
@@ -276,75 +265,16 @@ manual(){
   </div>`, after:updateManual};
 },
 
-topup(){
-  const rc=calcReceipt({total:S.topAmt,kwh:S.topUnits,fees:S.topFees,vat:S.topVat,vatAuto:S.topVatAuto});
-  const vatVal=S.topVatAuto?(rc.total>0?rc.vat.toFixed(2):''):S.topVat;
-  return {body:appbar('Log a top-up',`<span class="icon-btn" data-go="receipts" aria-label="Top-up receipts">${icon('receipt_long')}</span>`)+`<div class="pbody">
-    <div class="banner banner-info" style="margin-bottom:12px">${icon('info')}<span class="grow">Logging a top-up stops it looking like negative usage, and updates the run-out date for all 4 members.</span></div>
-    <button class="btn btn-tonal btn-block" style="margin-bottom:14px" data-act="scanReceipt">${icon('receipt_long')}${S.topScanned?'Sample receipt filled (tap to re-fill)':'Fill from sample receipt'}</button>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <div class="field"><label class="field-label" for="tAmt">Total paid</label><label class="input"><span class="muted" style="font:500 16px var(--mono)">R</span><input id="tAmt" inputmode="decimal" placeholder="350.00" value="${S.topAmt}" style="font:500 18px var(--mono)"></label></div>
-      <div class="field"><label class="field-label" for="tUnits">Units purchased</label><label class="input"><input id="tUnits" inputmode="decimal" placeholder="104.2" value="${S.topUnits}" style="font:500 18px var(--mono)"><span class="unit">kWh</span></label></div>
-    </div>
-    <div class="card" style="margin-top:12px">
-      <div class="collapse-h" data-act="toggleReceipt"><span class="ic ic-elec" style="width:32px;height:32px">${icon('receipt','sm')}</span><div class="grow"><b style="font:500 14px var(--font)">Receipt breakdown (VAT &amp; fees)</b><div class="t-caption" id="tBreakSub">${rc.total>0?`Energy R${rc.energy.toFixed(2)} · VAT R${rc.vat.toFixed(2)} · Fees R${rc.fees.toFixed(2)}`:'Optional · compare true R/kWh across months'}</div></div>${icon(S.topReceiptOpen?'expand_less':'expand_more','muted')}</div>
-      ${S.topReceiptOpen?`<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-          <div class="field"><label class="field-label" for="tFees">Service / vending fees</label><label class="input" style="height:46px"><span class="muted" style="font:500 14px var(--mono)">R</span><input id="tFees" inputmode="decimal" placeholder="15.00" value="${S.topFees}" style="font:500 16px var(--mono)"></label></div>
-          <div class="field"><label class="field-label" for="tVat">VAT (15%)</label><label class="input" style="height:46px"><span class="muted" style="font:500 14px var(--mono)">R</span><input id="tVat" inputmode="decimal" placeholder="0.00" value="${vatVal}" ${S.topVatAuto?'readonly':''} style="font:500 16px var(--mono)"></label></div>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px">
-          <span class="chip ${S.topVatAuto?'is-selected':''}" data-act="toggleVatAuto">${S.topVatAuto?icon('check','xs'):''}15% SA VAT auto</span>
-          <label class="chip" style="gap:4px">${icon('event','xs')}<input type="date" id="tDate" value="${S.topDate}" style="border:none;background:transparent;font:inherit;color:inherit;width:108px"></label>
-        </div>
-        <div class="field-label" style="margin:12px 0 6px">Vendor</div>
-        <div class="chips">${['FNB','Prepaid24','Capitec','Other'].map(v=>`<span class="chip ${S.topVendor===v?'is-selected':''}" data-act="tVendor" data-v="${v}">${v}</span>`).join('')}</div>
-        <p class="t-caption" style="margin-top:10px">Separating VAT and service fees lets you compare true R/kWh across months.</p>
-      </div>`:''}
-    </div>
-    <div class="card" style="margin-top:12px" id="tPrev">${topPreview(rc)}</div>
-    <div style="margin-top:16px" id="tSave">${topSaveBtn(rc.kwh)}</div>
-  </div>`, after:bindTopup};
-},
-
-receipts(){
-  const list=S.data==='empty'?[]:S.topUps;
-  if(!list.length) return {body:appbar('Top-up receipts',`<span class="icon-btn" data-go="topup" aria-label="Log top-up">${icon('add')}</span>`)+`<div class="pbody"><div class="card" style="margin-top:8px">${empty('receipt_long','No top-up receipts yet','Log your prepaid electricity receipts with VAT and service fees to see monthly electricity spend and R/kWh.',`<button class="btn btn-primary" data-go="topup">${icon('add_card')}Log a top-up receipt</button>`,'amber')}</div></div>`};
-  const stats=monthTopUpStats();
-  const months=['Nov','Oct','Sep'].filter(m=>list.some(t=>t.month===m));
-  return {body:appbar('Top-up receipts',`<span class="icon-btn" data-go="topup" aria-label="Log top-up">${icon('add')}</span>`)+`<div class="pbody">
-    <div class="grp" style="margin-top:2px">Electricity spent per month</div>
-    <div class="card flush">
-      ${stats.map((m,idx)=>{const prev=stats[idx+1]; const d=m.deltaTotal;
-        return `<div class="list-row is-pressable" data-act="openMonthSpend" data-m="${m.month}">
-          <span class="ic ic-elec">${icon('bolt','fill')}</span>
-          <div><b>${m.month} 2026</b><span class="sub">${fmt(m.kwh)} kWh · ${m.count} receipt${m.count===1?'':'s'}</span>${segBarHTML(m,true)}</div>
-          <div style="display:flex;align-items:center;gap:4px">
-            <div class="num">R${m.total.toFixed(0)}<small class="${d>0?'c-up':d<0?'c-down':''}">${d!=null?(d>0?'+':'')+d.toFixed(0)+'% vs '+prev.month:'Tap for R/kWh'}</small></div>
-            ${icon('chevron_right','muted')}
-          </div>
-        </div>`;
-      }).join('')}
-    </div>
-    <p class="t-caption" style="margin:8px 4px 0">Tap any month to see its kWh, VAT &amp; service fee breakdown and R/kWh.</p>
-    ${months.map(m=>{const rows=list.filter(t=>t.month===m);
-      return `<div class="grp">${m} 2026</div><div class="card flush">${rows.map(t=>{const c=calcReceipt({total:t.total,kwh:t.kwh,fees:t.fees,vat:t.vat,vatAuto:false});
-        return `<div class="list-row is-pressable" data-act="openReceipt" data-id="${t.id}"><span class="ic ic-elec">${icon('receipt_long')}</span><div><b class="t-num-m" style="font-size:14.5px">${fmt(t.kwh)} kWh</b><span class="sub">${t.label} · ${t.vendor} · ${t.by}</span><span class="sub">Energy R${c.energy.toFixed(2)} · VAT R${c.vat.toFixed(2)} · Fees R${c.fees.toFixed(2)}</span></div><div class="num">R${t.total.toFixed(2)}<small>tap for R/kWh</small></div></div>`;
-      }).join('')}</div>`;
-    }).join('')}
-  </div>`};
-},
-
 usage(){
   const u=U[S.util]; const isE=S.util==='elec'; const r=REP[S.util];
   if(S.data==='empty') return {body:appbar(u.name)+`<div class="pbody">
     <div class="hero"><div class="t-label">${isE?'Electricity left':'Daily water use'}</div><div style="display:flex;gap:12px;align-items:center;margin:12px 0"><span class="ic ic-neutral" style="width:44px;height:44px">${icon('hourglass_top')}</span><div><div class="t-title">Needs 2 more readings</div><div class="t-caption">We'll ${isE?'predict the run-out date':'show daily use'} after 3 readings, a day apart.</div></div></div><div class="progress"><i style="width:33%"></i></div><div class="t-caption" style="margin-top:6px">1 of 3 readings</div></div>
     <div class="card" style="margin-top:10px">${empty('bar_chart','No daily usage yet','Daily bars appear once there are 2 readings on different days.',`<button class="btn btn-primary" data-go="scan" data-util="${S.util}">${icon('document_scanner')}Scan ${u.name.toLowerCase()} meter</button>`)}</div></div>`};
   const d=days(), crit=d<3, ok=d>=7;
-  const top = isE?`<div class="hero ${crit?'is-critical':ok?'is-ok':''}"><div class="t-label">Electricity left</div><div class="t-display">${fmt(d)}<small>days</small></div><div class="t-caption">${fmt(S.elecLeft)} kWh at ${S.rate} kWh/day over the last 7 days</div>${gaugeHTML(Math.max(1,Math.min(20,Math.round(d/14*20))),crit?'is-low':ok?'is-ok':'')}<div class="btn-row">${crit?`<button class="btn btn-primary" data-act="buy">${icon('open_in_new')}Buy electricity</button>`:''}<button class="btn btn-secondary" data-go="topup">${icon('add')}Top-up</button></div></div>`
+  const top = isE?`<div class="hero ${crit?'is-critical':ok?'is-ok':''}"><div class="t-label">Electricity left</div><div class="t-display">${fmt(d)}<small>days</small></div><div class="t-caption">${fmt(S.elecLeft)} kWh at ${S.rate} kWh/day over the last 7 days</div>${gaugeHTML(Math.max(1,Math.min(20,Math.round(d/14*20))),crit?'is-low':ok?'is-ok':'')}<div class="btn-row"><button class="btn ${crit?'btn-primary':'btn-secondary'}" data-go="scan" data-util="elec">${icon('document_scanner')}Scan electricity meter</button></div></div>`
   : `<div class="stat-grid"><div><span class="t-label">Per day</span><b class="t-num-l">0.42 <small>m³</small></b><span class="delta muted">≈ 420 litres</span></div><div><span class="t-label">This month</span><b class="t-num-l">6.7 <small>m³</small></b><span class="delta c-down">${icon('south')}3% vs Oct</span></div></div>`;
   return {body:appbar(u.name,`<span class="icon-btn" data-go="history">${icon('history')}</span>`)+`<div class="pbody">${top}${chartCard(S.util)}
-    <div class="section-h"><span class="t-label">Latest readings</span><span class="link" data-go="${isE?'receipts':'history'}">${isE?'Top-up receipts':'See all'}</span></div>
+    <div class="section-h"><span class="t-label">Latest readings</span><span class="link" data-go="history">See all</span></div>
     <div class="card flush">${S.readings[S.util].slice(0,3).map(r=>readingRow(r)).join('')}</div></div>`};
 },
 
@@ -352,7 +282,7 @@ history(){
   const u=U[S.util];
   const list=S.data==='empty'?`<div class="card" style="margin-top:12px">${empty('history','No readings yet','Readings anyone in the household logs will appear here, newest first.')}</div>`
     :`<div class="card flush" style="margin-top:12px">${S.readings[S.util].map((r,i)=>readingRow(r,i,true)).join('')}</div>
-     ${adBanner('history')}`;
+     `;
   return {body:appbar('Reading history',`<span class="icon-btn" data-act="exportSheet">${icon('ios_share')}</span>`)+`<div class="pbody">
     <div class="seg"><button class="${S.util=='elec'?'is-selected':''}" data-act="hutil" data-u="elec"><span class="ms fill xs" style="color:var(--elec)">bolt</span>Electricity</button><button class="${S.util=='water'?'is-selected':''}" data-act="hutil" data-u="water"><span class="ms fill xs" style="color:var(--water)">water_drop</span>Water</button></div>${list}</div>`};
 },
@@ -376,13 +306,11 @@ reports(){
       <div><span class="t-label">Based on</span><b class="t-num-l">${r.based[0]} <small>${r.based[1]}</small></b><span class="delta muted">${r.tariff}</span></div>
     </div>
     ${chartCard(S.rUtil,true)}
-    ${S.rUtil==='elec'?elecReceiptCard():''}
     <div class="card" style="margin-top:10px">
       <div style="display:flex;gap:10px"><span class="ic" style="background:var(--info-soft);color:var(--info)">${icon('lightbulb')}</span><div style="flex:1"><b class="t-title" style="font-size:14px">${r.sug[0]}</b> <span class="badge b-success">${r.sug[1]} est.</span><p class="t-body-sm muted" style="margin-top:4px">${r.sug[2]}</p></div></div>
       ${S.sug?`<div class="banner banner-success" style="margin-top:10px">${icon('check')}<span class="grow">Thanks. We'll use this to tune your suggestions.</span></div>`:`<div class="chips" style="margin-top:10px"><span class="chip" data-act="sug">Helpful</span><span class="chip" data-act="sug">Not relevant</span><span class="chip" data-act="sug">Already doing this</span></div>`}
     </div>
     <div class="btn-row" style="margin-top:10px"><button class="btn btn-secondary" data-act="periodSheet">${icon('event')}Custom period</button><button class="btn btn-secondary" data-act="exportSheet">${icon('picture_as_pdf')}Export</button></div>
-    ${adCard(S.rUtil)}
   </div>`};
 },
 
@@ -511,22 +439,21 @@ order(){
     <div class="card flush"><div class="setting-row"><span class="ic ic-neutral">${icon('location_on')}</span><div class="grow"><b>Deliver to</b><span class="t-caption">12 Jacaranda St, Lynnwood, Pretoria</span></div><span class="link">Change</span></div></div>
     <div class="chips" style="margin-top:12px">${['4 kg','9 kg','14 kg','48 kg'].map(s=>`<span class="chip ${S.size==s?'is-selected':''}" data-act="size" data-s="${s}">${s}</span>`).join('')}</div>
     <div class="section-h"><span class="t-label">Suppliers near you</span><span class="t-caption">Prices for ${S.size}</span></div>
-    <div class="card flush">${sup.map(([n,sp,p,d,ch,km])=>`<div class="list-row is-pressable" data-act="supplier" data-n="${n}"><span class="ic ic-gas">${icon('storefront')}</span><div><b>${n}</b><span class="sub">${d} · ${ch} · ${km}</span>${sp?`<div style="margin-top:4px;display:flex;align-items:center;gap:4px"><span class="tag is-sponsored">Sponsored</span><button class="ad-info" data-act="whySponsored" aria-label="About sponsored suppliers" title="About sponsored suppliers">${icon('info')}</button></div>`:''}</div><div class="num">${p}</div></div>`).join('')}</div>
+    <div class="card flush">${sup.map(([n,sp,p,d,ch,km])=>`<div class="list-row is-pressable" data-act="supplier" data-n="${n}"><span class="ic ic-gas">${icon('storefront')}</span><div><b>${n}</b><span class="sub">${d} · ${ch} · ${km}</span></div><div class="num">${p}</div></div>`).join('')}</div>
     <p class="t-caption" style="margin-top:10px">HouseKeeper doesn't take payment. You pay the supplier directly.</p>
-    ${adBanner('order')}
   </div>`};
 },
 
 notifications(){
   if(S.data==='empty') return {body:appbar('Notifications')+`<div class="pbody"><div class="card" style="margin-top:8px">${empty('notifications_off','You\'re all caught up','Run-out reminders and unusual-usage alerts for '+S.house+' will show up here.')}</div></div>`};
-  const n=[['Today',[['ic-elec','bolt','Electricity runs out in about 3 days','36 kWh left. Tap to buy or log a top-up.','18:00','usage'],['ic-neutral','person_add','Thabo M. asked to join','Approve or decline in Household.','18:22','household']]],['This week',[['ic-gas','warning','Unusual electricity use','17–19 Nov: 28% above normal. Geyser left on?','Tue','reports'],['ic-gas','propane_tank','Gas runs low next week','Order by Mon 3 Dec to be safe.','Mon','gas'],['ic-ok','summary','October summary','R1 038 on electricity, 3% less than September.','1 Nov','reports']]]];
+  const n=[['Today',[['ic-elec','bolt','Electricity runs out in about 3 days','36 kWh left. Tap to see your usage.','18:00','usage'],['ic-neutral','person_add','Thabo M. asked to join','Approve or decline in Household.','18:22','household']]],['This week',[['ic-gas','warning','Unusual electricity use','17–19 Nov: 28% above normal. Geyser left on?','Tue','reports'],['ic-gas','propane_tank','Gas runs low next week','Order by Mon 3 Dec to be safe.','Mon','gas'],['ic-ok','summary','October summary','R1 038 on electricity, 3% less than September.','1 Nov','reports']]]];
   return {body:appbar('Notifications',`<span class="icon-btn" data-go="notifsettings">${icon('tune')}</span>`)+`<div class="pbody">${n.map(([g,r])=>`<div class="grp">${g}</div><div class="card flush">${r.map(([c,i,t,s,time,go])=>`<div class="list-row is-pressable" data-go="${go}" ${go=='usage'?'data-util="elec"':''}><span class="ic ${c}">${icon(i,'fill')}</span><div><b style="font-size:13.5px">${t}</b><span class="sub">${s}</span></div><span class="t-caption">${time}</span></div>`).join('')}</div>`).join('')}</div>`};
 },
 
 notifsettings(){
   const row=(k,t,s,tap)=>`<div class="setting-row"><div class="grow" ${tap?`data-act="remind" data-k="${k}" style="cursor:pointer"`:''}><b>${t}</b><span class="t-caption">${s}${tap?` · <span class="link">Change</span>`:''}</span></div><button class="switch ${S.notif[k]?'is-on':''}" data-act="notif" data-k="${k}" aria-label="${t}"></button></div>`;
   return {body:appbar('Notification settings')+`<div class="pbody"><div class="grp">${S.house}</div><div class="card flush">
-    ${row('buy','Buy-electricity reminder',remindCaption('buy'),1)}${row('gas','Gas running low',remindCaption('gas'),1)}${row('nudge','Log-a-reading nudge',remindCaption('nudge'),1)}${row('anom','Unusual usage','Warning and critical only · as soon as it\'s spotted')}${row('summary','Monthly summary',remindCaption('summary'),1)}</div>
+    ${row('buy','Low-electricity reminder',remindCaption('buy'),1)}${row('gas','Gas running low',remindCaption('gas'),1)}${row('nudge','Log-a-reading nudge',remindCaption('nudge'),1)}${row('anom','Unusual usage','Warning and critical only · as soon as it\'s spotted')}${row('summary','Monthly summary',remindCaption('summary'),1)}</div>
     <div class="t-caption" style="margin:8px 4px 0">Tap a reminder to choose how many days ahead and what time it arrives.</div>
     <div class="grp">Quiet hours</div><div class="card flush"><div class="setting-row"><span class="ic ic-neutral">${icon('bedtime')}</span><div class="grow"><b>22:00 – 06:30</b><span class="t-caption">Alerts wait until morning</span></div><span class="link">Edit</span></div></div></div>`};
 },
@@ -537,7 +464,6 @@ settings(){
     <div class="grp">App</div><div class="card flush">
       <div class="setting-row" data-go="notifsettings" style="cursor:pointer"><span class="ic ic-neutral">${icon('notifications')}</span><div class="grow"><b>Notifications</b><span class="t-caption">4 of 5 on · quiet 22:00–06:30</span></div>${icon('chevron_right','muted')}</div>
       <div class="setting-row" data-act="tariffSheet" style="cursor:pointer"><span class="ic ic-neutral">${icon('payments')}</span><div class="grow"><b>Tariffs</b><span class="t-caption">3 of 3 set · costs in rand</span></div>${icon('chevron_right','muted')}</div>
-      <div class="setting-row" data-go="vendors" style="cursor:pointer"><span class="ic ic-neutral">${icon('account_balance_wallet')}</span><div class="grow"><b>Prepaid vendor</b><span class="t-caption">${curVendor()?`${curVendor().name} · ${curVendor().channel}`:'Not set · choose where to buy'}</span></div>${icon('chevron_right','muted')}</div>
       <div class="setting-row"><span class="ic ic-neutral">${icon('partly_cloudy_day')}</span><div class="grow"><b>Weather context</b><span class="t-caption">${S.weather?'Explains unusual use · approximate location':'Off · usage notes skip the weather'}</span></div><button class="switch ${S.weather?'is-on':''}" data-act="weather" aria-label="Weather context"></button></div>
       <div class="setting-row"><span class="ic ic-neutral">${icon('straighten')}</span><div class="grow"><b>Units & currency</b><span class="t-caption">kWh, m³, kg · Rand (R)</span></div>${icon('chevron_right','muted')}</div>
       <div class="setting-row" data-act="themeSheet" style="cursor:pointer"><span class="ic ic-neutral">${icon('contrast')}</span><div class="grow"><b>Theme</b><span class="t-caption">${themeLabel()}</span></div>${icon('chevron_right','muted')}</div></div>
@@ -545,82 +471,13 @@ settings(){
       ${[['ML Kit','Default, works offline'],['7-segment model','For LCD meters · downloaded'],['Slashed-zero model','For meters with Ø digits · 4.2 MB']].map((m,i)=>`<div class="setting-row" data-act="ocr" data-i="${i}" style="cursor:pointer"><span class="radio ${S.ocr==i?'is-on':''}"></span><div class="grow"><b>${m[0]}</b><span class="t-caption">${S.busy==='ocr'+i?'Downloading… 62%':m[1]}</span>${S.busy==='ocr'+i?'<div class="progress" style="margin-top:6px"><i style="width:62%"></i></div>':''}</div></div>`).join('')}</div>
     <div class="grp">Privacy & account</div><div class="card flush">
       <div class="setting-row"><span class="ic ic-neutral">${icon('download')}</span><div class="grow"><b>Download my data</b></div>${icon('chevron_right','muted')}</div>
-      <div class="setting-row" data-go="adprefs" style="cursor:pointer"><span class="ic ic-neutral">${icon('ads_click')}</span><div class="grow"><b>Ad preferences</b><span class="t-caption">${S.adPersonalised?'Relevant home adverts · consent on':'Non-personalised adverts only'}</span></div>${icon('chevron_right','muted')}</div>
       <div class="setting-row" data-act="deleteAcct" style="cursor:pointer"><span class="ic" style="background:var(--danger-soft);color:var(--danger)">${icon('delete')}</span><div class="grow"><b style="color:var(--danger)">Delete account</b></div></div></div>
   </div>`};
 },
 
-vendors(){
-  const none=S.v==='none'||!curVendor();
-  const selId=S.v==='none'?null:S.vendor;
-  const cats=[['all','All'],['bank','Bank apps'],['web','Vending sites'],['retail','Retailers']];
-  const groups=[['bank','Bank apps'],['web','Vending sites'],['retail','Retailers & wallets']].filter(([c])=>S.vCat==='all'||S.vCat===c);
-  const meterCard=S.editingMeter
-    ? `<div class="card"><div class="field"><label class="field-label" for="mNumIn">Prepaid meter number</label><label class="input"><input id="mNumIn" inputmode="numeric" value="${S.meterNo}" placeholder="04 2318 9471 2" style="font:500 17px var(--mono);letter-spacing:.08em"></label><span class="field-help">11 or 13 digits on your prepaid card or meter. Saved on this phone.</span></div><div class="btn-row" style="margin-top:12px"><button class="btn btn-ghost btn-sm" data-act="cancelMeter">Cancel</button><button class="btn btn-primary btn-sm" data-act="saveMeter">${icon('check')}Save meter</button></div></div>`
-    : `<div class="card"><div class="meter-copy"><div class="grow"><span class="t-label">Prepaid meter number</span><span class="mnum">${S.meterNo||'Not saved yet'}</span></div>${S.meterNo?`<button class="btn btn-tonal btn-sm" data-act="copyMeter">${icon(S.meterCopied?'check':'content_copy')}${S.meterCopied?'Copied':'Copy'}</button>`:''}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="t-caption">One-tap copy when you open your vendor.</span><span class="link" data-act="editMeter">${S.meterNo?'Edit':'Add'}</span></div></div>`;
-  const customOpen=selId==='custom';
-  return {body:appbar('Prepaid vendor',selId?`<button class="btn btn-ghost btn-sm" data-act="clearVendor">Clear</button>`:'')+`<div class="pbody">
-    ${none?`<div class="banner banner-info" style="margin-bottom:10px">${icon('info')}<span class="grow">Pick where you usually buy prepaid electricity. The Buy electricity button and low-units reminders will open it in one tap.</span></div>`:''}
-    ${meterCard}
-    <div class="chips" style="margin-top:12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none">${cats.map(([k,l])=>`<span class="chip ${S.vCat===k?'is-selected':''}" data-act="vcat" data-c="${k}">${l}</span>`).join('')}</div>
-    ${groups.map(([cat,title])=>`<div class="grp">${title}</div><div class="card flush">${VENDORS.filter(v=>v.cat===cat).map(v=>`<div class="setting-row" data-act="pickVendor" data-id="${v.id}" style="cursor:pointer"><span class="radio ${selId===v.id?'is-on':''}"></span><span class="vendor-badge ${v.cls}">${v.abbr}</span><div class="grow"><b>${v.name}</b><span class="t-caption">${v.sub}</span></div><span class="tag">${v.kind}</span></div>`).join('')}</div>`).join('')}
-    <div class="grp">Custom</div>
-    <div class="card flush">
-      <div class="setting-row" data-act="pickVendor" data-id="custom" style="cursor:pointer"><span class="radio ${customOpen?'is-on':''}"></span><span class="vendor-badge is-custom">${icon('link','sm')}</span><div class="grow"><b>Other bank or website</b><span class="t-caption">${S.customVendor.name?`${S.customVendor.name} · ${S.customVendor.url}`:'Add a municipality or vending link'}</span></div></div>
-      ${customOpen?`<div style="padding:0 14px 14px">
-        <div class="field"><label class="field-label" for="cvName">Vendor name</label><label class="input" style="height:46px"><input id="cvName" value="${S.customVendor.name}" placeholder="e.g. City Power / My Bank"></label></div>
-        <div class="field" style="margin-top:10px"><label class="field-label" for="cvUrl">Website link</label><label class="input ${S.customErr?'is-error':''}" style="height:46px"><input id="cvUrl" value="${S.customVendor.url}" placeholder="https://example.co.za" style="font:400 14px var(--mono)"></label>${S.customErr?`<span class="field-error">${icon('error')}Start the link with https://</span>`:'<span class="field-help">Opens in your phone\'s browser.</span>'}</div>
-        <button class="btn btn-tonal btn-block" style="margin-top:12px" data-act="saveCustomVendor">${icon('check')}Save custom vendor</button>
-      </div>`:''}
-    </div>
-    ${curVendor()&&S.v!=='none'?`<button class="btn btn-secondary btn-block" style="margin-top:14px" data-act="buy">${icon('open_in_new')}Preview "Buy electricity" sheet</button>`:''}
-    <p class="t-caption" style="margin-top:10px">HouseKeeper doesn't take payment or store banking details. You buy directly from your vendor.</p>
-  </div>`};
-},
-
-adprefs(){
-  return {body:appbar('Ad preferences')+`<div class="pbody">
-    <div class="card flush">
-      <div class="setting-row"><span class="ic ic-neutral">${icon('ads_click')}</span><div class="grow"><b>Relevant home adverts</b><span class="t-caption">${S.adPersonalised?'Home, energy & water offers for your region':'Non-personalised adverts only'}</span></div><button class="switch ${S.adPersonalised?'is-on':''}" data-act="adConsent" aria-label="Relevant home adverts"></button></div>
-    </div>
-    <p class="t-caption" style="margin:8px 4px 0">Adverts and sponsored gas suppliers pay for cloud hosting so household sharing stays free. You can change consent at any time.</p>
-    <div class="grp">Where adverts appear</div>
-    <div class="card flush">
-      <div class="list-row"><span class="ic" style="background:var(--info-soft);color:var(--info)">${icon('visibility')}</span><div><b>Shown on</b><span class="sub">Bottom of Reports, Reading history, and Gas directory</span></div></div>
-      <div class="list-row"><span class="ic ic-ok">${icon('block')}</span><div><b>Never shown on</b><span class="sub">Camera scanner, Manual entry, Home alerts, or Onboarding</span></div></div>
-    </div>
-    <div class="grp">Proposed advert formats</div>
-    <span class="t-caption" style="display:block;margin-bottom:2px">Native card · bottom of Reports</span>
-    ${adCard('elec',true)}
-    <span class="t-caption" style="display:block;margin:14px 0 2px">Compact adaptive banner · History &amp; Gas directory</span>
-    ${adBanner('history',true)}
-    <span class="t-caption" style="display:block;margin:14px 0 6px">Sponsored supplier row · top of Order gas</span>
-    <div class="card flush"><div class="list-row"><span class="ic ic-gas">${icon('storefront')}</span><div><b>Afrigas Pretoria East</b><span class="sub">Delivery today · WhatsApp · 2.1 km</span><div style="margin-top:4px"><span class="tag is-sponsored">Sponsored</span></div></div><div class="num">R329</div></div></div>
-    <p class="ad-disclosure">All advert formats use neutral cards and secondary actions — never amber fills.</p>
-  </div>`};
-},
 };
 
 /* ================= COMPONENT HELPERS ================= */
-const VENDORS=[
-  {id:'fnb',cat:'bank',cls:'is-bank',abbr:'FNB',name:'FNB',sub:'Banking app · opens FNB',channel:'Banking app',kind:'App',cta:'Open FNB App'},
-  {id:'capitec',cat:'bank',cls:'is-bank',abbr:'CAP',name:'Capitec',sub:'Banking app · opens Capitec',channel:'Banking app',kind:'App',cta:'Open Capitec App'},
-  {id:'std',cat:'bank',cls:'is-bank',abbr:'SB',name:'Standard Bank',sub:'Banking app · opens Standard Bank',channel:'Banking app',kind:'App',cta:'Open Standard Bank'},
-  {id:'absa',cat:'bank',cls:'is-bank',abbr:'AB',name:'Absa',sub:'Banking app · opens Absa',channel:'Banking app',kind:'App',cta:'Open Absa App'},
-  {id:'nedbank',cat:'bank',cls:'is-bank',abbr:'NB',name:'Nedbank',sub:'Money app · opens Nedbank',channel:'Banking app',kind:'App',cta:'Open Nedbank Money'},
-  {id:'tyme',cat:'bank',cls:'is-bank',abbr:'TB',name:'TymeBank',sub:'Banking app · opens TymeBank',channel:'Banking app',kind:'App',cta:'Open TymeBank'},
-  {id:'prepaid24',cat:'web',cls:'is-web',abbr:'P24',name:'Prepaid24',sub:'prepaid24.co.za · EFT & card',channel:'Vending site',kind:'Web',cta:'Open prepaid24.co.za'},
-  {id:'electricity',cat:'web',cls:'is-web',abbr:'EL',name:'Electricity.co.za',sub:'electricity.co.za · Eskom & municipal',channel:'Vending site',kind:'Web',cta:'Open electricity.co.za'},
-  {id:'blu',cat:'web',cls:'is-web',abbr:'BLU',name:'Blu / UniPin',sub:'bluvoucher.co.za · voucher top-up',channel:'Vending site',kind:'Web',cta:'Open bluvoucher.co.za'},
-  {id:'pnp',cat:'retail',cls:'is-retail',abbr:'PnP',name:'Pick n Pay',sub:'asap! app or in-store till',channel:'Retailer app',kind:'App',cta:'Open Pick n Pay'},
-  {id:'checkers',cat:'retail',cls:'is-retail',abbr:'CHK',name:'Checkers',sub:'Sixty60 app or Money Market',channel:'Retailer app',kind:'App',cta:'Open Checkers'},
-  {id:'snapscan',cat:'retail',cls:'is-retail',abbr:'SS',name:'SnapScan',sub:'Utility vouchers in app',channel:'Wallet app',kind:'App',cta:'Open SnapScan'},
-];
-function curVendor(){
-  if(!S.vendor) return null;
-  if(S.vendor==='custom') return S.customVendor.name?{id:'custom',cls:'is-custom',abbr:'WEB',name:S.customVendor.name,sub:S.customVendor.url,channel:'Custom site',kind:'Web',cta:'Open '+S.customVendor.name}:null;
-  return VENDORS.find(v=>v.id===S.vendor)||null;
-}
 function effectiveTheme(){
   if(S.theme==='dark') return 'dark';
   if(S.theme==='light') return 'light';
@@ -632,34 +489,6 @@ function applyTheme(){
   document.documentElement.dataset.theme=dark?'dark':'';
   document.body.dataset.theme=dark?'dark':'';
 }
-const ADS_NATIVE={
-  elec:{src:'SolarTech Pretoria · Home & Energy',ic:'wb_sunny',cls:'is-info',title:'Cut geyser power by up to 30%',body:'Smart geyser timers supplied and fitted in Pretoria from R399.',foot:'Home energy · local installer',cta:'View offer'},
-  water:{src:'AquaSave ZA · Home & Water',ic:'water_drop',cls:'is-ok',title:'Spot hidden leaks before the bill',body:'Low-flow showerheads and dual-flush cistern kits from R149.',foot:'Water saving · home hardware',cta:'View offer'},
-  gas:{src:'SafeFlame LP · Gas Safety',ic:'verified_user',cls:'',title:'Is your LPG regulator over 5 years old?',body:'SABS-approved 9 kg regulator and hose safety kit for R249.',foot:'LPG safety · delivered',cta:'View offer'}
-};
-const ADS_BANNER={
-  history:{src:'Builders · Home & Power',ic:'electrical_services',cls:'is-info',title:'Surge protectors for prepaid meters',sub:'From R189 · protects appliances after load shedding'},
-  order:{src:'SafeFlame LP · Gas Safety',ic:'verified_user',cls:'is-ok',title:'SABS LPG regulator & hose kit · R249',sub:'Fits 9 kg & 14 kg cylinders · free delivery over R400'}
-};
-function adCard(util,force){
-  if(!S.ads&&!force) return '';
-  const a=ADS_NATIVE[util]||ADS_NATIVE.elec;
-  return `<div class="ad-card">
-    <div class="ad-head"><span class="tag is-sponsored">Ad</span><span class="ad-src">${a.src}</span><button class="ad-info" data-act="whyAd" aria-label="Why this ad?" title="Why this ad?">${icon('info')}</button></div>
-    <div class="ad-body"><span class="ad-thumb ${a.cls}">${icon(a.ic)}</span><div class="ad-copy"><b>${a.title}</b><p>${a.body}</p></div></div>
-    <div class="ad-foot"><span class="t-caption">${a.foot}</span><button class="btn btn-secondary btn-sm" data-act="adClick" data-src="${a.src}">${icon('open_in_new')}View offer</button></div>
-  </div>`;
-}
-function adBanner(slot,force){
-  if(!S.ads&&!force) return '';
-  const a=ADS_BANNER[slot]||ADS_BANNER.history;
-  return `<div class="ad-banner" data-act="adClick" data-src="${a.src}">
-    <span class="ad-thumb ${a.cls}" style="width:38px;height:38px">${icon(a.ic,'sm')}</span>
-    <div class="ad-copy"><div style="display:flex;align-items:center;gap:6px;margin-bottom:2px"><span class="tag">Ad</span><span class="t-caption" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.src}</span></div><b>${a.title}</b><p>${a.sub}</p></div>
-    <button class="ad-info" data-act="whyAd" aria-label="Why this ad?" title="Why this ad?">${icon('info')}</button>
-    ${icon('open_in_new','sm muted')}
-  </div>`;
-}
 function gasHomeRow(){
   const c=activeCyl();
   if(!c) return `<div class="list-row is-pressable" data-go="gas"><span class="ic ic-gas">${icon('propane_tank','fill')}</span><div><b>Gas</b><span class="sub">No cylinder yet · tap to add</span></div>${icon('chevron_right','muted')}</div>`;
@@ -669,62 +498,6 @@ function gasHomeRow(){
 const SUPP=[['Afrigas Pretoria East',1,1,'Delivery today','WhatsApp','2.1 km'],['Easigas Hatfield',0,1.04,'Delivery tomorrow','Phone','4.8 km'],['Garsfontein Gas & Braai',0,.96,'Collect only','In store','3.3 km']];
 const BASE={4:165,9:329,14:495,48:1650};
 const priceFor=(f)=>Math.round(BASE[parseInt(S.size)]*f);
-function calcReceipt({total,kwh,fees,vat,vatAuto}){
-  const t=Math.max(0,parseFloat(total)||0);
-  const u=Math.max(0,parseFloat(kwh)||0);
-  const f=Math.min(t,Math.max(0,parseFloat(fees)||0));
-  const taxable=Math.max(0,t-f);
-  const v=vatAuto?+(taxable*15/115).toFixed(2):Math.min(taxable,Math.max(0,parseFloat(vat)||0));
-  const energy=Math.max(0,+(t-f-v).toFixed(2));
-  const allIn=u>0&&t>0?t/u:0;
-  const netRate=u>0&&energy>0?energy/u:0;
-  const feeImpact=u>0?(f+v)/u:0;
-  return {total:t,kwh:u,fees:f,vat:v,energy,allIn,netRate,feeImpact};
-}
-function segBarHTML(m,small){
-  if(!m||m.total<=0) return `<div class="seg-bar${small?' sm':''}"></div>`;
-  return `<div class="seg-bar${small?' sm':''}">${m.energy>0?`<i class="sb-kwh" style="width:${m.kwhPct}%"></i>`:''}${m.vat>0?`<i class="sb-vat" style="width:${m.vatPct}%"></i>`:''}${m.fees>0?`<i class="sb-fee" style="width:${m.feePct}%"></i>`:''}</div>`;
-}
-function monthTopUpStats(){
-  const ms=['Nov','Oct','Sep'];
-  const raw=ms.map(m=>{
-    const items=S.topUps.filter(t=>t.month===m);
-    const agg=items.reduce((a,t)=>{
-      const c=calcReceipt({total:t.total,kwh:t.kwh,fees:t.fees,vat:t.vat,vatAuto:false});
-      a.total+=c.total; a.kwh+=c.kwh; a.fees+=c.fees; a.vat+=c.vat; a.energy+=c.energy;
-      return a;
-    },{total:0,kwh:0,fees:0,vat:0,energy:0});
-    const kwhPct=agg.total>0?Math.round(agg.energy/agg.total*1000)/10:0;
-    const vatPct=agg.total>0?Math.round(agg.vat/agg.total*1000)/10:0;
-    const feePct=agg.total>0?Math.max(0,Math.round((100-kwhPct-vatPct)*10)/10):0;
-    return {month:m,count:items.length,...agg,kwhPct,vatPct,feePct,allIn:agg.kwh>0?agg.total/agg.kwh:0,netRate:agg.kwh>0?agg.energy/agg.kwh:0};
-  });
-  return raw.map((cur,idx)=>{
-    const prev=raw[idx+1];
-    const deltaTotal=prev&&prev.total>0&&cur.total>0?((cur.total-prev.total)/prev.total)*100:null;
-    const deltaAll=prev&&prev.allIn>0&&cur.allIn>0?((cur.allIn-prev.allIn)/prev.allIn)*100:null;
-    const deltaNet=prev&&prev.netRate>0&&cur.netRate>0?((cur.netRate-prev.netRate)/prev.netRate)*100:null;
-    return {...cur,deltaTotal,deltaAll,deltaNet};
-  });
-}
-function elecReceiptCard(){
-  const stats=monthTopUpStats();
-  const cur=stats.find(m=>m.month===S.month)||stats[0];
-  return `<div class="card" style="margin-top:10px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="t-label">Electricity spent · Top-ups</span><span class="link" data-go="receipts">All receipts</span></div>
-    <div class="rcpt-grid">${['Sep','Oct','Nov'].map(m=>{const s=stats.find(x=>x.month===m);
-      return `<div class="is-pressable ${S.month===m?'is-selected':''}" data-act="openMonthSpend" data-m="${m}"><span class="t-label">${m}</span><b class="t-num-m">${s&&s.total>0?'R'+s.total.toFixed(0):'—'}</b><span class="t-caption">${s&&s.kwh>0?fmt(s.kwh)+' kWh':'No receipts'}</span></div>`;
-    }).join('')}</div>
-    <div data-act="openMonthSpend" data-m="${cur.month}" style="cursor:pointer;margin-top:10px">
-      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="t-caption">${cur.month} split · kWh, VAT &amp; fees</span><b class="t-mono-sm" style="color:var(--text)">${cur.total>0?'R'+cur.total.toFixed(2):'—'}</b></div>
-      ${segBarHTML(cur,true)}
-    </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px">
-      <span class="t-caption">Tap any month for breakdown &amp; R/kWh</span>
-      <button class="btn btn-secondary btn-sm" data-go="topup">${icon('add')}Log receipt</button>
-    </div>
-  </div>`;
-}
 function chartCard(util,withAnom){
   const r=REP[util]; const sel=S.bar;
   const proj=[60,62,58,60,61];
@@ -770,52 +543,13 @@ function readingRow(r,i,menu){
   const badge=r.s==='wait'?`<span class="badge b-info">${icon('cloud_upload')}Waiting</span>`:`<span class="badge b-success">${icon('cloud_done')}</span>`;
   return `<div class="list-row"><span class="ic ${u.ic}">${icon(u.icon,'fill')}</span><div><b class="t-num-m" style="font-size:15px">${fmt(r.v)} ${u.unit}</b><span class="sub">${r.t} · ${r.by}</span></div><div style="display:flex;align-items:center;gap:2px">${badge}${menu?`<span class="icon-btn bare" data-act="delReading" data-i="${i}" aria-label="Delete">${icon('delete','sm')}</span>`:''}</div></div>`;
 }
-function topPreview(rc){
-  const units=rc.kwh, nl=S.elecLeft+units, nd=nl/S.rate;
-  const oct=monthTopUpStats().find(m=>m.month==='Oct');
-  const rateBlock=units>0&&rc.total>0?`<div class="stat-grid" style="margin-top:10px">
-    <div><span class="t-label">All-in rate</span><b class="t-num-m">R${rc.allIn.toFixed(2)} <small>/ kWh</small></b><span class="t-caption">Incl. VAT &amp; fees</span></div>
-    <div><span class="t-label">Energy only</span><b class="t-num-m">R${rc.netRate.toFixed(2)} <small>/ kWh</small></b><span class="t-caption">${oct&&oct.kwh>0?`Oct avg R${oct.netRate.toFixed(2)}`:'Excl. VAT &amp; fees'}</span></div>
-  </div>
-  <div style="margin-top:10px">
-    <div class="rcpt-line"><span>Energy cost</span><b>R${rc.energy.toFixed(2)}</b></div>
-    <div class="rcpt-line"><span>VAT${S.topVatAuto?' (15%)':''}</span><b>R${rc.vat.toFixed(2)}</b></div>
-    <div class="rcpt-line"><span>Service / vending fees</span><b>R${rc.fees.toFixed(2)}</b></div>
-    <div class="rcpt-line is-total"><span>Total paid</span><b>R${rc.total.toFixed(2)}</b></div>
-  </div>`:'';
-  return units>0?`<span class="t-label">After this top-up</span><div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px"><b class="t-num-l">${fmt(nl)} <small style="font-size:12px;color:var(--text-2)">kWh</small></b><span class="badge b-success">${icon('schedule')}~${fmt(nd)} days</span></div>${rateBlock}<div class="t-caption" style="margin-top:8px">Updates everyone's run-out date and monthly R/kWh averages.</div>`
-   :`<span class="t-label">Now</span><div style="margin-top:6px"><b class="t-num-l">${fmt(S.elecLeft)} <small style="font-size:12px;color:var(--text-2)">kWh</small></b> <span class="t-caption">· about ${fmt(days())} days</span></div>${rateBlock}`;
-}
-function topSaveBtn(units){
-  return S.busy==='saveTop'?`<button class="btn btn-primary btn-lg btn-block is-loading"><span class="spin"></span>Saving…</button>`
-   :`<button class="btn btn-primary btn-lg btn-block" data-act="saveTop" ${units>0?'':'disabled'}>${icon('check')}Save top-up</button>`;
-}
-function syncTopupPreview(){
-  const rc=calcReceipt({total:S.topAmt,kwh:S.topUnits,fees:S.topFees,vat:S.topVat,vatAuto:S.topVatAuto});
-  if(S.topVatAuto&&$('#tVat')) $('#tVat').value=rc.total>0?rc.vat.toFixed(2):'';
-  if($('#tBreakSub')) $('#tBreakSub').textContent=rc.total>0?`Energy R${rc.energy.toFixed(2)} · VAT R${rc.vat.toFixed(2)} · Fees R${rc.fees.toFixed(2)}`:'Optional · compare true R/kWh across months';
-  if($('#tPrev')) $('#tPrev').innerHTML=topPreview(rc);
-  if($('#tSave')) $('#tSave').innerHTML=topSaveBtn(rc.kwh);
-}
-function bindTopup(){
-  const f=()=>{
-    S.topAmt=$('#tAmt')?.value||''; S.topUnits=$('#tUnits')?.value||'';
-    if($('#tFees')) S.topFees=$('#tFees').value;
-    if(!S.topVatAuto&&$('#tVat')) S.topVat=$('#tVat').value;
-    syncTopupPreview();
-  };
-  $('#tAmt').oninput=f;$('#tUnits').oninput=f;
-  if($('#tFees')) $('#tFees').oninput=f;
-  if($('#tVat')) $('#tVat').oninput=f;
-  if($('#tDate')) $('#tDate').onchange=()=>{S.topDate=$('#tDate').value||TODAY};
-}
 function updateManual(){
   const inp=$('#mIn'); if(!inp) return;
   const run=()=>{
     S.manual=inp.value; const u=U[S.util]; const last=S.readings[S.util][0]; const v=parseFloat(S.manual);
     let help=`<span class="field-help">${icon('history')}Last: ${fmt(last.v)} ${u.unit} · ${last.t}, ${last.by}</span>`, box='';
     if(S.manual && isNaN(v)){help=`<span class="field-error">${icon('error')}Numbers only, e.g. 3733.4</span>`;box='is-error'}
-    else if(!isNaN(v)&&v<last.v){help=`<span class="field-help" style="color:var(--warning)">${icon('warning')}Lower than ${fmt(last.v)}. If you topped up, log a top-up instead. You can still save.</span>`;box='warn'}
+    else if(!isNaN(v)&&v<last.v){help=`<span class="field-help" style="color:var(--warning)">${icon('warning')}Lower than ${fmt(last.v)}. You can still save.</span>`;box='warn'}
     else if(!isNaN(v)&&v-last.v>(S.util==='elec'?60:5)){help=`<span class="field-help" style="color:var(--warning)">${icon('warning')}That's ${fmt(v-last.v)} ${u.unit} since last time, far above normal. Check the digits.</span>`;box='warn'}
     else if(!isNaN(v)){help=`<span class="field-help" style="color:var(--success)">${icon('check_circle')}+${fmt(v-last.v)} ${u.unit} since ${last.t.toLowerCase()}. Looks normal.</span>`}
     $('#mHelp').innerHTML=help;
@@ -837,7 +571,7 @@ function bindJoin(){
 /* ================= OVERLAYS ================= */
 /* Reminder timing: what each reminder's days mean, and the caption on its row. */
 const REMIND={
-  buy:{title:'Buy-electricity reminder',q:'Remind me',days:[1,2,3,5,7],unit:d=>d===1?'1 day before run-out':d+' days before run-out',tail:'daily until a top-up'},
+  buy:{title:'Low-electricity reminder',q:'Remind me',days:[1,2,3,5,7],unit:d=>d===1?'1 day before run-out':d+' days before run-out',tail:'daily until topped up'},
   gas:{title:'Gas running low',q:'Remind me',days:[3,5,7,10,14],unit:d=>d+' days before the cylinder runs out',tail:''},
   nudge:{title:'Log-a-reading nudge',q:'Nudge me after',days:[2,3,4,7,14],unit:d=>d+' days without a reading',tail:''},
   summary:{title:'Monthly summary',q:'Send it on the',days:[1,5,15,25],unit:d=>d===1?'1st of every month':d+'th of every month',tail:''}};
@@ -898,69 +632,6 @@ const OV = {
   themeSheet:()=>`<div class="sheet"><div class="grab"></div><div class="t-title">Theme</div><div class="t-caption" style="margin-bottom:12px">Applies across the app. Camera scanner stays dark.</div>
     <div class="card flush">${[['light','Light','Amber Daylight'],['dark','Dark','Amber Night'],['system','Follow system','Matches Android\'s dark theme']].map(([k,t,sub])=>`<div class="setting-row" data-act="theme" data-v="${k}" style="cursor:pointer"><span class="radio ${S.theme===k?'is-on':''}"></span><div class="grow"><b>${t}</b><span class="t-caption">${sub}</span></div></div>`).join('')}</div>
     <button class="btn btn-secondary btn-block" style="margin-top:12px" data-act="close">Done</button></div>`,
-  /* Prepaid vendor handoff (7.6): copy meter number in one tap, estimate units, then open the user's vendor outside the app. */
-  buyElecSheet:()=>{const v=curVendor(); if(!v) return '';
-    const rate=parseFloat(S.tariffs.elec)||2.89; const estAmt=350; const estKwh=Math.round(estAmt/rate); const estDays=Math.round(estKwh/S.rate);
-    return `<div class="sheet"><div class="grab"></div>
-      <div style="display:flex;gap:12px;align-items:center">
-        <span class="vendor-badge ${v.cls}" style="width:44px;height:44px">${v.abbr}</span>
-        <div style="flex:1;min-width:0"><div class="t-title">Buy electricity</div><div class="t-caption">${v.name} · ${v.channel}</div></div>
-        <span class="link" data-act="goVendors">Change</span>
-      </div>
-      <div class="meter-copy" style="margin-top:14px">
-        <div class="grow"><span class="t-label">Meter number</span><span class="mnum">${S.meterNo||'Not saved'}</span></div>
-        ${S.meterNo?`<button class="btn btn-tonal btn-sm" data-act="copyMeter">${icon(S.meterCopied?'check':'content_copy')}${S.meterCopied?'Copied':'Copy'}</button>`:`<button class="btn btn-ghost btn-sm" data-act="goVendors">Add</button>`}
-      </div>
-      <div class="card" style="margin-top:10px;padding:10px 12px">
-        <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="t-caption">Suggested top-up</span><b class="t-num-m">R${estAmt} ≈ ${estKwh} kWh</b></div>
-        <div class="t-caption" style="margin-top:2px">Lasts about <b style="color:var(--text);font-weight:500">${estDays} days</b> at R${rate.toFixed(2)} / kWh and ${S.rate} kWh/day.</div>
-      </div>
-      <div style="margin-top:14px">${btn('btn-primary btn-lg btn-block','open_in_new',v.cta,'openVendor','Opening '+v.name+'…')}</div>
-      <button class="btn btn-ghost btn-block" style="margin-top:4px" data-act="goTopup">${icon('add')}Already bought? Log top-up</button>
-      <div class="t-caption" style="margin-top:6px;text-align:center">Opens outside HouseKeeper. We never handle payments.</div>
-    </div>`},
-  /* Top-up receipt detail sheet */
-  receiptSheet:()=>{const t=S.topUps.find(x=>x.id===S.selReceipt); if(!t) return '';
-    const c=calcReceipt({total:t.total,kwh:t.kwh,fees:t.fees,vat:t.vat,vatAuto:false});
-    return `<div class="sheet"><div class="grab"></div>
-      <div style="display:flex;gap:12px;align-items:center"><span class="ic ic-elec" style="width:42px;height:42px">${icon('receipt_long')}</span><div style="flex:1"><div class="t-title">${fmt(t.kwh)} kWh · R${t.total.toFixed(2)}</div><div class="t-caption">${t.label} · ${t.vendor} · Logged by ${t.by}</div></div></div>
-      <div class="stat-grid" style="margin-top:14px">
-        <div><span class="t-label">All-in rate</span><b class="t-num-m">R${c.allIn.toFixed(2)} <small>/ kWh</small></b><span class="t-caption">Incl. VAT &amp; fees</span></div>
-        <div><span class="t-label">Energy only</span><b class="t-num-m">R${c.netRate.toFixed(2)} <small>/ kWh</small></b><span class="t-caption">Excl. VAT &amp; fees</span></div>
-      </div>
-      <div class="card" style="margin-top:10px;padding:10px 12px">
-        <div class="rcpt-line"><span>Units purchased</span><b>${fmt(t.kwh)} kWh</b></div>
-        <div class="rcpt-line"><span>Energy cost</span><b>R${c.energy.toFixed(2)}</b></div>
-        <div class="rcpt-line"><span>VAT</span><b>R${c.vat.toFixed(2)}</b></div>
-        <div class="rcpt-line"><span>Service / vending fees</span><b>R${c.fees.toFixed(2)}</b></div>
-        <div class="rcpt-line is-total"><span>Total paid</span><b>R${c.total.toFixed(2)}</b></div>
-      </div>
-      <button class="btn btn-secondary btn-block" style="margin-top:14px" data-act="close">Done</button>
-      <button class="btn btn-ghost btn-block" style="margin-top:4px;color:var(--danger)" data-act="delReceipt" data-id="${t.id}">${icon('delete')}Delete receipt</button>
-    </div>`},
-  /* Monthly electricity spend detail sheet: segmented bar (kWh + VAT + service fees = total) + R/kWh rates */
-  monthSpendSheet:()=>{const stats=monthTopUpStats(); const idx=stats.findIndex(x=>x.month===S.selMonthSpend); const m=stats[idx>=0?idx:0]; const prev=stats[idx+1];
-    const items=S.topUps.filter(t=>t.month===m.month);
-    const dAll=m.deltaAll, dNet=m.deltaNet;
-    return `<div class="sheet" style="max-height:86%;overflow-y:auto"><div class="grab"></div>
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
-        <div><div class="t-title">${m.month} 2026 electricity spend</div><div class="t-caption">${fmt(m.kwh)} kWh across ${m.count} receipt${m.count===1?'':'s'}</div></div>
-        <b class="t-num-l">R${m.total.toFixed(2)}</b>
-      </div>
-      ${segBarHTML(m,false)}
-      <div class="card" style="padding:10px 12px">
-        <div class="rcpt-line"><span style="display:flex;align-items:center"><i class="seg-dot sb-kwh"></i>Electricity (${fmt(m.kwh)} kWh)</span><b>R${m.energy.toFixed(2)} <span class="faint">(${m.kwhPct.toFixed(0)}%)</span></b></div>
-        <div class="rcpt-line"><span style="display:flex;align-items:center"><i class="seg-dot sb-vat"></i>VAT (15%)</span><b>R${m.vat.toFixed(2)} <span class="faint">(${m.vatPct.toFixed(0)}%)</span></b></div>
-        <div class="rcpt-line"><span style="display:flex;align-items:center"><i class="seg-dot sb-fee"></i>Service / vending fees</span><b>R${m.fees.toFixed(2)} <span class="faint">(${m.feePct.toFixed(0)}%)</span></b></div>
-        <div class="rcpt-line is-total"><span>Total spent in ${m.month}</span><b>R${m.total.toFixed(2)}</b></div>
-      </div>
-      <div class="stat-grid" style="margin-top:10px">
-        <div><span class="t-label">All-in rate</span><b class="t-num-m">${m.kwh>0?'R'+m.allIn.toFixed(2):'—'} <small>/ kWh</small></b><span class="delta ${dAll>0?'c-up':dAll<0?'c-down':'muted'}">${dAll!=null?(dAll>0?'+':'')+dAll.toFixed(1)+'% vs '+prev.month:'Incl. VAT &amp; fees'}</span></div>
-        <div><span class="t-label">Energy only</span><b class="t-num-m">${m.kwh>0?'R'+m.netRate.toFixed(2):'—'} <small>/ kWh</small></b><span class="delta ${dNet>0?'c-up':dNet<0?'c-down':'muted'}">${dNet!=null?(dNet>0?'+':'')+dNet.toFixed(1)+'% vs '+prev.month:'Excl. VAT &amp; fees'}</span></div>
-      </div>
-      ${items.length?`<div class="grp">Receipts in ${m.month}</div><div class="card flush">${items.map(t=>`<div class="list-row is-pressable" data-act="openReceipt" data-id="${t.id}"><span class="ic ic-elec">${icon('receipt_long')}</span><div><b class="t-num-m" style="font-size:14px">${fmt(t.kwh)} kWh</b><span class="sub">${t.label} · ${t.vendor}</span></div><div class="num">R${t.total.toFixed(2)}</div></div>`).join('')}</div>`:''}
-      <div class="btn-row" style="margin-top:14px"><button class="btn btn-secondary" data-act="goTopup">${icon('add')}Log receipt</button><button class="btn btn-primary" data-act="close">Done</button></div>
-    </div>`},
 };
 
 /* ================= RENDER ================= */
@@ -988,7 +659,6 @@ function go(screen,opts={}){
   if(opts.util) S.util=opts.util;
   if(screen==='scan'){S.digits=null; if(!opts.v){S.v='scanning'; const tok=Date.now(); S._scanTok=tok; setTimeout(()=>{if(S.screen==='scan'&&S._scanTok===tok&&S.v==='scanning'){S.v='detected';rerender()}},1100)}}
   if(screen==='manual'&&opts.prefill!==false&&S.stack[S.stack.length-1]==='scan'){S.manual=(S.digits||U[S.util].digits).join('')} else if(screen==='manual'&&!opts.keep){S.manual=''}
-  if(screen==='topup'){S.topAmt='';S.topUnits='';S.topFees='';S.topVat='';S.topVatAuto=true;S.topDate=TODAY;S.topScanned=false}
   if(screen==='gas'){S.draft=null;S.cylPop=true;S.cylPage=cylList().length?1:0}
   if(screen==='join'&&!opts.v){S.join='';S.joinErr=false}
   render(); $('#scr .pbody')&&($('#scr .pbody').scrollTop=0);
@@ -1031,28 +701,9 @@ function handle(a,el,e){
   case 'scrim': if(e.target===el){S.overlay=null;rerender()} break;
   case 'close': S.overlay=null; rerender(); break;
   case 'snackAct': const u=S.snack.undo; S.snack=null; u?u():null; rerender(); break;
-  case 'buy': if(!curVendor()||S.v==='none'){S.overlay=null;go('vendors',{v:'none'});snack('Choose your prepaid vendor first',{icon:'account_balance_wallet'})} else {S.meterCopied=false;S.overlay='buyElecSheet';rerender()} break;
-  case 'openVendor': {const v=curVendor(); later('openVendor',600,()=>{S.overlay=null; snack(`Opened ${v?v.name:'vendor'} · Log your top-up when you're back`,{icon:'open_in_new',action:'TOP-UP',undo:()=>{go('topup')}})}); break;}
-  case 'goTopup': S.overlay=null; go('topup'); break;
-  case 'goVendors': S.overlay=null; go('vendors'); break;
-  case 'copyMeter': S.meterCopied=true; try{navigator.clipboard.writeText(S.meterNo.replace(/\s+/g,''))}catch(_){} snack('Meter number copied · '+S.meterNo,{icon:'content_copy'}); rerender(); break;
-  case 'editMeter': S.editingMeter=true; rerender(); setTimeout(()=>{$('#mNumIn')&&$('#mNumIn').focus()},40); break;
-  case 'cancelMeter': S.editingMeter=false; rerender(); break;
-  case 'saveMeter': {const v=($('#mNumIn')?.value||'').trim(); S.meterNo=v; S.editingMeter=false; snack(v?'Meter number saved':'Meter number cleared',{icon:'check_circle'}); rerender(); break;}
-  case 'vcat': S.vCat=d.c; rerender(); break;
-  case 'pickVendor': S.vendor=d.id; S.v=null; S.customErr=false; if(d.id!=='custom'){const v=curVendor(); snack(`Preferred vendor set to ${v.name}`,{icon:'check_circle'})} rerender(); break;
-  case 'clearVendor': S.vendor=null; S.v='none'; snack('Preferred vendor cleared'); rerender(); break;
-  case 'saveCustomVendor': {const nm=($('#cvName')?.value||'').trim(), ur=($('#cvUrl')?.value||'').trim();
-    if(!nm||!/^https:\/\/.+\..+/.test(ur)){S.customVendor={name:nm,url:ur};S.customErr=true;rerender();break}
-    S.customVendor={name:nm,url:ur}; S.customErr=false; S.vendor='custom'; S.v=null; snack(`Preferred vendor set to ${nm}`,{icon:'check_circle'}); rerender(); break;}
-  /* theme & adverts */
+  /* theme */
   case 'themeSheet': S.overlay='themeSheet'; rerender(); break;
   case 'theme': S.theme=d.v; applyTheme(); rerender(); break;
-  case 'adsToggle': S.ads=d.v==='on'; rerender(); break;
-  case 'adConsent': S.adPersonalised=!S.adPersonalised; snack(S.adPersonalised?'Relevant home adverts on':'Switched to non-personalised adverts',{icon:'ads_click'}); rerender(); break;
-  case 'whyAd': S.overlay=null; go('adprefs'); break;
-  case 'whySponsored': snack('Partner suppliers pay to appear first. Prices are the supplier\'s own.',{icon:'info'}); rerender(); break;
-  case 'adClick': snack(`Opens ${d.src} outside HouseKeeper`,{icon:'open_in_new'}); rerender(); break;
   case 'houseSheet': case 'exportSheet': case 'periodSheet': case 'shareSheet': case 'newCode': case 'deleteAcct':
     S.overlay=a; rerender(); break;
   case 'tariffSheet': S.tUtil=null; S.overlay=a; rerender(); break;
@@ -1072,28 +723,6 @@ function handle(a,el,e){
   case 'mutil': S.util=d.u; S.manual=''; rerender(); break;
   case 'toggleEl': el.classList.toggle('is-on'); break;
   case 'saveManual': {const v=parseFloat(S.manual), util=S.util; S.busy='saveManual'; updateManual(); setTimeout(()=>{S.busy=null;const r=addReading(util,v);S.stack=[];S.screen='home';savedSnack(util,r);render()},700); break;}
-  /* top-up & receipts */
-  case 'scanReceipt': S.topAmt='350.00'; S.topUnits='104.2'; S.topFees='15.00'; S.topVatAuto=true; S.topVat='43.70'; S.topVendor='FNB'; S.topReceiptOpen=true; S.topScanned=true; rerender(); snack('Sample receipt filled · adjust any field',{icon:'receipt_long'}); break;
-  case 'toggleReceipt': S.topReceiptOpen=!S.topReceiptOpen; rerender(); break;
-  case 'toggleVatAuto': S.topVatAuto=!S.topVatAuto; if(!S.topVatAuto){const rc=calcReceipt({total:S.topAmt,kwh:S.topUnits,fees:S.topFees,vat:S.topVat,vatAuto:true}); S.topVat=rc.total>0?rc.vat.toFixed(2):''} rerender(); break;
-  case 'tVendor': S.topVendor=d.v; rerender(); break;
-  case 'rateMode': S.rateMode=d.m; rerender(); break;
-  case 'openReceipt': S.selReceipt=d.id; S.overlay='receiptSheet'; rerender(); break;
-  case 'openMonthSpend': S.selMonthSpend=d.m; if(S.screen==='reports')S.month=d.m; S.overlay='monthSpendSheet'; rerender(); break;
-  case 'delReceipt': {const i=S.topUps.findIndex(x=>x.id===d.id); if(i<0)break; const [rm]=S.topUps.splice(i,1); S.overlay=null;
-    snack(`Receipt deleted · ${fmt(rm.kwh)} kWh`,{icon:'delete',action:'UNDO',undo:()=>{S.topUps.splice(i,0,rm)}}); rerender(); break;}
-  case 'saveTop': {const rc=calcReceipt({total:S.topAmt,kwh:S.topUnits,fees:S.topFees,vat:S.topVat,vatAuto:S.topVatAuto}); const u=rc.kwh;
-    S.busy='saveTop'; $('#tSave').innerHTML=topSaveBtn(u);
-    setTimeout(()=>{S.busy=null; S.elecLeft+=u;
-      const mIdx=parseInt((S.topDate||TODAY).split('-')[1],10)-1;
-      const mName=['Sep','Oct','Nov'].includes(MON[mIdx])?MON[mIdx]:'Nov';
-      const entry={id:'t'+Date.now(),date:S.topDate||TODAY,month:mName,label:S.topDate===TODAY?'Today':fmtDate(S.topDate||TODAY),by:'You',vendor:S.topVendor||'FNB',total:rc.total,kwh:u,fees:rc.fees,vat:rc.vat};
-      S.topUps.unshift(entry);
-      if(!S.tariffs.elecOwn&&rc.allIn>0) S.tariffs.elec=rc.allIn.toFixed(2);
-      logActivity(`Topped up <b>${fmt(u)} kWh</b>${rc.total>0?' for R'+rc.total.toFixed(0):''}`,`Prepaid receipt · ${entry.vendor}`,'add_card');
-      S.stack=[]; S.screen='home';
-      snack(`Top-up logged · +${fmt(u)} kWh${rc.allIn>0?' · R'+rc.allIn.toFixed(2)+'/kWh':''}`,{icon:'check_circle',action:'UNDO',undo:()=>{S.elecLeft-=u;const idx=S.topUps.findIndex(x=>x.id===entry.id);if(idx>=0)S.topUps.splice(idx,1);snack('Top-up removed')}});
-      render()},800); break;}
   /* history */
   case 'hutil': S.util=d.u; rerender(); break;
   case 'delReading': S.delIdx=+d.i; S.overlay='delReading'; rerender(); break;
@@ -1152,7 +781,7 @@ function handle(a,el,e){
   case 'ocr': {const i=+d.i; if(i===2&&S.ocr!==2){later('ocr2',1400,()=>{S.ocr=2;snack('Slashed-zero model ready',{icon:'download_done'})})} else {S.ocr=i;rerender()} break;}
   /* panels */
   case 'menu': {const m=MENU.flatMap(g=>g[2]).find(x=>x[0]===d.k); if(m) m[2](); break;}
-  case 'variant': S.v=d.v; if(S.screen==='scan'){S.digits=null;S.editIdx=null;S._scanTok=0} if(S.screen==='vendors'&&d.v==='set'&&!S.vendor){S.vendor='fnb'} rerender(); break;
+  case 'variant': S.v=d.v; if(S.screen==='scan'){S.digits=null;S.editIdx=null;S._scanTok=0} rerender(); break;
   case 'data': S.data=d.v; rerender(); break;
   case 'net': S.online=d.v==='on'; if(S.online&&pending()){setTimeout(()=>{Object.values(S.readings).flat().forEach(r=>r.s='ok');rerender()},1500)} rerender(); break;
   }
@@ -1162,23 +791,20 @@ function handle(a,el,e){
 const nav=(screen,opts={})=>()=>{S.stack=[];S.screen='home';if(opts.data)S.data=opts.data;else if(opts.data===undefined&&S.data!=='full'&&opts.reset!==false)S.data='full';if(opts.online!=null)S.online=opts.online;go(screen,opts);if(opts.overlay){S.overlay=opts.overlay;rerender()}};
 const MENU=[
  ['Home','space_dashboard',[['home','Home dashboard',nav('home')]]],
- ['Log','document_scanner',[['scanE','Scan electricity',nav('scan',{util:'elec'})],['scanW','Scan water',nav('scan',{util:'water'})],['manual','Type a reading',nav('manual',{util:'elec'})],['topup','Log a top-up',nav('topup')],['receipts','Top-up receipts',nav('receipts')],['history','Reading history',nav('history',{util:'elec'})]]],
- ['Usage','bolt',[['usageE','Electricity & run-out',nav('usage',{util:'elec'})],['usageW','Water usage',nav('usage',{util:'water'})],['buy','Buy electricity (sheet)',()=>{if(!S.vendor)S.vendor='fnb';nav('home',{overlay:'buyElecSheet'})()}]]],
- ['Reports','monitoring',[['reports','Monthly report',nav('reports')],['monthSpend','Month spend breakdown',()=>{S.selMonthSpend='Nov';nav('receipts',{overlay:'monthSpendSheet'})()}],['period','Custom period',nav('reports',{overlay:'periodSheet'})],['export','Export PDF / CSV',nav('reports',{overlay:'exportSheet'})]]],
+ ['Log','document_scanner',[['scanE','Scan electricity',nav('scan',{util:'elec'})],['scanW','Scan water',nav('scan',{util:'water'})],['manual','Type a reading',nav('manual',{util:'elec'})],['history','Reading history',nav('history',{util:'elec'})]]],
+ ['Usage','bolt',[['usageE','Electricity & run-out',nav('usage',{util:'elec'})],['usageW','Water usage',nav('usage',{util:'water'})]]],
+ ['Reports','monitoring',[['reports','Monthly report',nav('reports')],['period','Custom period',nav('reports',{overlay:'periodSheet'})],['export','Export PDF / CSV',nav('reports',{overlay:'exportSheet'})]]],
  ['Share','group',[['household','Household & members',nav('household')],['share','Share join code',nav('household',{overlay:'shareSheet'})],['join','Join with a code',nav('join')],['activity','Activity feed',nav('activity')]]],
  ['Gas','propane_tank',[['gas','Cylinder tracker',nav('gas')],['order','Order gas',nav('order')]]],
- ['More','settings',[['notifications','Notifications',nav('notifications')],['notifsettings','Notification settings',nav('notifsettings')],['vendors','Prepaid vendor',nav('vendors')],['adprefs','Adverts & preferences',nav('adprefs')],['settings','Settings',nav('settings')]]],
- ['Empty states','inbox',[['eHome','New household · Home',nav('home',{data:'empty'})],['eReports','Reports · not enough data',nav('reports',{data:'empty'})],['eUsage','Usage · not enough data',nav('usage',{data:'empty',util:'elec'})],['eHouse','Household · only you',nav('household',{data:'empty'})],['eHist','History · no readings',nav('history',{data:'empty',util:'elec'})],['eReceipts','Top-up receipts · none',nav('receipts',{data:'empty'})],['eNotif','Notifications · all clear',nav('notifications',{data:'empty'})],['eGas','Gas · no cylinder',nav('gas',{data:'empty'})],['eOrder','Order · no suppliers',nav('order',{v:'none'})],['eVendor','Prepaid vendor · none set',nav('vendors',{v:'none'})],['eScan','Scanner · nothing found',nav('scan',{util:'elec',v:'nothing'})]]],
+ ['More','settings',[['notifications','Notifications',nav('notifications')],['notifsettings','Notification settings',nav('notifsettings')],['settings','Settings',nav('settings')]]],
+ ['Empty states','inbox',[['eHome','New household · Home',nav('home',{data:'empty'})],['eReports','Reports · not enough data',nav('reports',{data:'empty'})],['eUsage','Usage · not enough data',nav('usage',{data:'empty',util:'elec'})],['eHouse','Household · only you',nav('household',{data:'empty'})],['eHist','History · no readings',nav('history',{data:'empty',util:'elec'})],['eNotif','Notifications · all clear',nav('notifications',{data:'empty'})],['eGas','Gas · no cylinder',nav('gas',{data:'empty'})],['eOrder','Order · no suppliers',nav('order',{v:'none'})],['eScan','Scanner · nothing found',nav('scan',{util:'elec',v:'nothing'})]]],
 ];
 function curKey(){
   const sc=S.screen,dt=S.data;
-  if(dt==='empty'){return {home:'eHome',reports:'eReports',usage:'eUsage',household:'eHouse',history:'eHist',receipts:'eReceipts',notifications:'eNotif',gas:'eGas'}[sc]}
+  if(dt==='empty'){return {home:'eHome',reports:'eReports',usage:'eUsage',household:'eHouse',history:'eHist',notifications:'eNotif',gas:'eGas'}[sc]}
   if(sc==='scan')return S.v==='nothing'?'eScan':S.util==='water'?'scanW':'scanE';
   if(sc==='usage')return S.util==='water'?'usageW':'usageE';
   if(sc==='order'&&S.v==='none')return 'eOrder';
-  if(sc==='vendors'&&S.v==='none')return 'eVendor';
-  if(sc==='home'&&S.overlay==='buyElecSheet')return 'buy';
-  if(S.overlay==='monthSpendSheet')return 'monthSpend';
   if(sc==='reports'&&S.overlay==='periodSheet')return 'period';
   if(sc==='reports'&&S.overlay==='exportSheet')return 'export';
   if(sc==='household'&&S.overlay==='shareSheet')return 'share';
@@ -1190,30 +816,25 @@ function renderMenu(){
   ${MENU.map(([g,ic,items])=>`<div class="p-group"><h6>${icon(ic)}${g}</h6>${items.map(([key,label])=>`<button class="p-link ${k===key?'is-cur':''}" data-act="menu" data-k="${key}">${label}</button>`).join('')}</div>`).join('')}`;
 }
 const NOTES={
- home:['Home dashboard','4.3 · 4.4 · 5.9','Three one-tap tiles open the scanner (electricity, water) or the gas tracker. The run-out countdown is the headline. The gas row shows your actual cylinder, in its colour and size, with its level. Recent activity sits in its own card.',['Tap a tile to log a reading, then see it appear in Recent activity','Log a top-up and watch the countdown turn green','Tap the gas row to open the cylinder tracker','Switch Network to Offline, then save a reading']],
+ home:['Home dashboard','4.3 · 4.4 · 5.9','Three one-tap tiles open the scanner (electricity, water) or the gas tracker. The run-out countdown is the headline. The gas row shows your actual cylinder, in its colour and size, with its level. Recent activity sits in its own card.',['Tap a tile to log a reading, then see it appear in Recent activity','Tap the gas row to open the cylinder tracker','Switch Network to Offline, then save a reading']],
  scan:['Scanner','4.3 Quick logging','The live camera reads the meter. The top bar shows which OCR model is running (tap it to cycle) and which utility you\'re logging. Uncertain digits are outlined. Tap one to fix just that digit.',['Tap the amber "?" digit and pick a number','Type the reading opens manual entry, prefilled','Save shows a snackbar with UNDO','Switch to Water at the top']],
  manual:['Type a reading','4.3 Sense checks','Prefilled from the scanner when you come from there. Sense checks run as you type: lower than last time, or far above normal. You can always save anyway.',['Type 3700 to see the "lower than" warning','Type 3900 to see the "far above normal" warning','Type letters to see the error state','Clear the field: Save is disabled']],
- topup:['Log a top-up','4.3 Top-ups','Records bought kWh along with optional receipt details (total paid, service/vending fees, and 15% SA VAT or custom VAT) so you can compare both All-in and Energy-only R/kWh accurately across months.',['Tap Fill from sample receipt or enter your own amounts','Toggle 15% SA VAT auto off to enter a manual VAT figure','Watch All-in vs Energy-only R/kWh update live before saving']],
- receipts:['Top-up receipts','4.3 · 4.5 Monthly spend','Shows how much was spent on electricity each month. Tap any month to open the segmented spend breakdown (Electricity kWh + VAT + Service fees = month total) along with All-in and Energy-only R/kWh.',['Tap Nov, Oct or Sep to inspect the segmented spend bar and R/kWh','Tap any receipt row for its itemised breakdown or to delete it','Tap + to log a new top-up receipt']],
- usage:['Usage','4.4 Usage trends','Detail for one utility. Electricity shows the run-out countdown; water (postpaid) shows daily use instead. All bars share the same colour; coloured dots underneath mark days with a real meter reading.',['Tap any bar to see whether that day came from a real reading or an averaged span','Tap Top-up receipts to see monthly spend and R/kWh']],
+ usage:['Usage','4.4 Usage trends','Detail for one utility. Electricity shows the run-out countdown; water (postpaid) shows daily use instead. All bars share the same colour; coloured dots underneath mark days with a real meter reading.',['Tap any bar to see whether that day came from a real reading or an averaged span']],
  history:['Reading history','4.3 Edit & delete','Every reading, newest first, with sync status. Deleting asks for confirmation because it can\'t be undone and affects every member.',['Delete a reading: dialog → loading → snackbar','Save a reading offline, then check its "Waiting" badge']],
- reports:['Monthly report','4.4 · 4.5 · 4.7','The same utility tiles as Home pick the utility, showing each one\'s month-end estimate. All bars use one colour, with a coloured dot beneath days where a real reading was logged. Electricity Reports also show how much was spent per month.',['Tap Sep, Oct or Nov on the Electricity spent card for the segmented kWh/VAT/fees bar & R/kWh','Tap a bar with a dot vs. one without to inspect the source','Tap Water or Gas tiles','Open Custom period and Export']],
+ reports:['Monthly report','4.4 · 4.5 · 4.7','The same utility tiles as Home pick the utility, showing each one\'s month-end estimate. All bars use one colour, with a coloured dot beneath days where a real reading was logged.',['Tap a bar with a dot vs. one without to inspect the source','Tap Water or Gas tiles','Open Custom period and Export']],
  household:['Household & members','4.2 Households','Join code with QR, regenerate with confirmation, approve or decline join requests, and tap a member to change their role.',['Approve Thabo (loading → added → UNDO)','Make a new code (dialog)','Share the code (sheet)']],
  join:['Join with a code','4.2 Join requests','Enter a code and send a request. The owner approves it, and you wait on this screen until they do.',['Type HK-4F7 and send: error state','Type HK-4F7Q2 and send: loading → waiting','Go offline first to see the retry snackbar']],
  activity:['Activity feed','4.2 Activity','Who logged what, who bought electricity, who swapped a cylinder. It answers "did anyone buy electricity?" without a phone call.',[]],
  gas:['Gas cylinder','4.8 · existing GasCylinderTrackerScreen','Your existing tracker, restyled. Swipe through cylinders (page 1 is a new, dashed cylinder). The drawing resizes with the size you pick and shows the projected gas level in the cylinder\'s own colour. Days left come from your past cylinders\' kg/day.',['Pick 4 / 9 / 14 / 48 kg: the cylinder resizes','Tap a colour swatch, or tap the cylinder to cycle','Open Service dates and change the start date','Swipe to a finished cylinder: see its kg/day','Swap cylinder → save a new one; the old one is finished']],
- order:['Order gas','4.8 Ordering','Suppliers near your address with prices for the chosen size. Sponsored suppliers are labelled. The order goes through the supplier\'s own channel: HouseKeeper never takes payment.',['Change the size chip','Tap a supplier → Send order on WhatsApp']],
+ order:['Order gas','4.8 Ordering','Suppliers near your address with prices for the chosen size. The order goes through the supplier\'s own channel: HouseKeeper never takes payment.',['Change the size chip','Tap a supplier → Send order on WhatsApp']],
  notifications:['Notifications','4.6 Reminders','Past reminders and alerts. Each one opens the screen where you can act on it.',['Tap any notification','Tune icon opens per-alert settings']],
  notifsettings:['Notification settings','4.6 Settings','Per-household switches that apply instantly, plus quiet hours. Each reminder can be timed: how many days ahead (or which day of the month for the summary) and what time it arrives.',['Toggle a switch','Tap a reminder\'s text to change its days and time','Pick a time inside quiet hours to see the warning']],
- settings:['Settings','4.9 Settings','Profile, app preferences, prepaid vendor, theme, scanner model and privacy. Delete account explains what happens to a household you own.',['Tap Theme to switch between Amber Daylight and Amber Night','Tap Prepaid vendor to set your bank app or vending site','Tap Ad preferences to see consent and placement previews','Choose Slashed-zero model: download progress']],
- vendors:['Prepaid vendor','4.8 · Progress 7.6','Choose the bank app, vending website or retailer that opens from the critical run-out hero\'s "Buy electricity" button and low-units reminders. Save your prepaid meter number once for one-tap copy before handoff.',['Copy or edit the prepaid meter number','Filter by Bank apps, Vending sites or Retailers','Pick a vendor, then tap Preview "Buy electricity" sheet','Choose Other bank or website to enter a custom link']],
- adprefs:['Adverts & preferences','2 · 4.8 · 4.9','Adverts earn their place: clearly labelled, home-relevant, neutral surfaces (never amber fills), and never on the scanner, manual entry, Home alerts or onboarding. Switch Appearance to Dark to inspect contrast in both themes.',['Toggle Relevant home adverts consent','Review all three proposed formats (Native, Banner, Sponsored)','Visit Reports, Reading history and Order gas to see each in context','Toggle Adverts Hidden/Shown in this panel to compare density']],
+ settings:['Settings','4.9 Settings','Profile, notifications, tariffs, theme, scanner model and privacy. Delete account explains what happens to a household you own.',['Tap Theme to switch between Amber Daylight and Amber Night','Choose Slashed-zero model: download progress']],
 };
-const VARIANTS={scan:[['scanning','Scanning'],['detected','Reading found'],['nothing','Nothing found']],join:[['enter','Enter code'],['waiting','Waiting for approval']],order:[['list','Suppliers'],['none','No suppliers']],vendors:[['set','Vendor chosen'],['none','Not set yet']]};
+const VARIANTS={scan:[['scanning','Scanning'],['detected','Reading found'],['nothing','Nothing found']],join:[['enter','Enter code'],['waiting','Waiting for approval']],order:[['list','Suppliers'],['none','No suppliers']],};
 function renderNotes(){
   const n=NOTES[S.screen]||['','','',[]]; const vs=VARIANTS[S.screen];
-  const dataOK=['home','reports','household','usage','history','receipts','notifications','gas'].includes(S.screen);
-  const adScreen=['reports','history','order'].includes(S.screen);
+  const dataOK=['home','reports','household','usage','history','notifications','gas'].includes(S.screen);
   $('#notes').innerHTML=`<span class="spec">Spec ${n[1]}</span><h3>${n[0]}</h3><p>${n[2]}</p>
   ${n[3].length?`<h5>Try this</h5><ul>${n[3].map(t=>`<li>${t}</li>`).join('')}</ul>`:''}
   <h5>Appearance · 0.17</h5><div class="chips">${[['light','light_mode','Light'],['dark','dark_mode','Dark'],['system','contrast','System']].map(([k,ic,l])=>`<span class="chip ${S.theme===k?'is-selected':''}" data-act="theme" data-v="${k}">${icon(ic,'xs')}${l}</span>`).join('')}</div>
@@ -1223,8 +844,6 @@ function renderNotes(){
   ${!dataOK?'<p style="font-size:12px">This screen looks the same with any data.</p>':''}
   <h5>Network</h5><div class="chips"><span class="chip ${S.online?'is-selected':''}" data-act="net" data-v="on">${icon('wifi','xs')}Online</span><span class="chip ${!S.online?'is-selected':''}" data-act="net" data-v="off">${icon('wifi_off','xs')}Offline</span></div>
   <p style="font-size:12px">Offline: readings save on the phone with a "waiting to sync" badge and upload when you switch back.</p>
-  <h5>Adverts · 4.8</h5><div class="chips"><span class="chip ${S.ads?'is-selected':''}" data-act="adsToggle" data-v="on">Shown</span><span class="chip ${!S.ads?'is-selected':''}" data-act="adsToggle" data-v="off">Hidden</span></div>
-  <p style="font-size:12px">${adScreen?'Toggle to compare this screen with and without adverts.':'Adverts only appear on Reports, Reading history and Order gas.'}</p>
   <h5>Crumb</h5><p style="font-size:12px;font-family:var(--mono)">${[...S.stack,S.screen].join(' → ')}</p>`;
   $('#crumb').textContent=(n[0]||S.screen)+(effectiveTheme()==='dark'?' · dark':'')+(S.data!=='full'&&dataOK?` · ${S.data}`:'')+(S.online?'':' · offline');
 }
